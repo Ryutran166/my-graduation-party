@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>Sảnh tiệc tốt nghiệp </title>
+  <style>
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #1b4d2b;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #fff
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none
+    }
+
+    #top {
+      position: fixed;
+      top: calc(8px + env(safe-area-inset-top, 0px));
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-size: 14px;
+      text-shadow: 0 1px 3px #000
+    }
+
+    #top span {
+      background: rgba(0, 0, 0, .45);
+      padding: 5px 10px;
+      border-radius: 10px
+    }
+
+    #chat {
+      position: fixed;
+      left: 10px;
+      bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      width: min(380px, calc(100% - 20px));
+      display: flex;
+      flex-direction: column;
+      gap: 6px
+    }
+
+    #log {
+      max-height: 28vh;
+      overflow-y: auto;
+      background: rgba(0, 0, 0, .45);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 14px;
+      line-height: 1.35;
+      word-break: break-word
+    }
+
+    #log div {
+      margin: 2px 0
+    }
+
+    #log b {
+      color: #ffd966
+    }
+
+    #row {
+      display: flex;
+      gap: 6px
+    }
+
+    #msg {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 0;
+      font: inherit;
+      background: rgba(255, 255, 255, .93);
+      color: #111
+    }
+
+    button {
+      font: inherit;
+      border: 0;
+      border-radius: 12px;
+      background: #ffc93c;
+      color: #2a2100;
+      font-weight: 700;
+      padding: 0 14px;
+      cursor: pointer
+    }
+
+    #emo {
+      display: flex;
+      gap: 6px
+    }
+
+    #emo button {
+      background: rgba(0, 0, 0, .45);
+      color: #fff;
+      padding: 6px 10px;
+      font-size: 18px
+    }
+
+    #pad {
+  position: fixed;
+  left: max(14px, env(safe-area-inset-left, 0px));
+  right: auto;
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+
+  display: none;
+  grid-template-columns: repeat(3, 58px);
+  grid-template-rows: repeat(3, 58px);
+  gap: 5px;
+
+  z-index: 5;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+    #pad button {
+      background: rgba(0, 0, 0, .5);
+      color: #fff;
+      font-size: 22px;
+      padding: 0;
+      touch-action: none;
+      user-select: none
+    }
+
+    @media (pointer:coarse) {
+      #pad {
+        display: grid
+      }
+
+      #chat {
+        bottom: calc(200px + env(safe-area-inset-bottom, 0px))
+      }
+    }
+
+    #join {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 30, 18, .88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9
+    }
+
+    #join .box {
+      background: #fff;
+      color: #222;
+      border-radius: 20px;
+      padding: 24px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center
+    }
+
+    #join h2 {
+      margin: 0 0 6px
+    }
+
+    #join p {
+      margin: 0 0 14px;
+      color: #666;
+      font-size: 14px
+    }
+
+    #join input[type=text] {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #ddd;
+      border-radius: 12px;
+      font: inherit;
+      margin-bottom: 12px
+    }
+
+
+    #go {
+      width: 100%;
+      padding: 13px
+    }
+
+    #err {
+      color: #c0392b;
+      font-size: 13px;
+      min-height: 18px;
+      margin-top: 8px
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="c"></canvas>
+  <div id="top"><span>🎓 Chúc mừng tốt nghiệp!</span><span id="cnt"></span></div>
+  <div id="chat">
+    <div id="emo"><button>👏</button><button>❤️</button><button>🎉</button><button>😂</button></div>
+    <div id="log"></div>
+    <div id="row"><input id="msg" maxlength="200" placeholder="Nhập lời chúc… (Enter để gửi)" autocomplete="off"><button
+        id="send">Gửi</button></div>
+  </div>
+  <div id="pad"><span></span><button data-k="up">▲</button><span></span><button
+      data-k="left">◀</button><span></span><button data-k="right">▶</button><span></span><button
+      data-k="down">▼</button><span></span></div>
+  <div id="join">
+    <div class="box">
+      <h2>🎓 Sảnh tiệc tốt nghiệp</h2>
+      <p>Vào sân, đi dạo và gửi lời chúc đến mình nhé!</p>
+      <input id="name" type="text" maxlength="20" placeholder="Tên của bạn">
+     <button id="go">Vào sân</button>
+      <div id="err"></div>
+    </div>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const $ = id => document.getElementById(id), cv = $('c'), ctx = cv.getContext('2d');
+   
+    try {
+      token = localStorage.getItem('gtoken'); if (!/^[a-f0-9]{32}$/.test(token || '')) { token = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('gtoken', token) }
+      $('name').value = localStorage.getItem('gname') || ''; 
+    } catch (e) { token = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('') }
+    
+    let socket, me, world = { w: 1600, h: 1000 }, obst = [], P = new Map(), bubbles = {}, emotes = {};
+    // ===== DEBUG HITBOX =====
+    let showHitbox = true;
+    function addPlayer(p) {
+      P.set(p.id, {
+        ...p,
+        tx: p.x,
+        ty: p.y,
+        moving: false,
+        facing: p.facing || 'down'
+      });
+    }
+    const seenChatIds = new Set();
+
+function addLog(m) {
+  if (!m || typeof m.text !== 'string') return;
+
+  // Chống hiển thị cùng một tin nhắn nhiều lần
+  if (m.id !== undefined && m.id !== null) {
+    const id = String(m.id);
+
+    if (seenChatIds.has(id)) return;
+
+    seenChatIds.add(id);
+
+    // Giới hạn bộ nhớ
+    if (seenChatIds.size > 500) {
+      const oldest = seenChatIds.values().next().value;
+      seenChatIds.delete(oldest);
+    }
+  }
+
+  const d = document.createElement('div');
+  const b = document.createElement('b');
+
+  b.textContent = m.name + ': ';
+  d.append(b, document.createTextNode(m.text));
+
+  const l = $('log');
+  l.appendChild(d);
+
+  while (l.children.length > 80) {
+    l.firstChild.remove();
+  }
+
+  l.scrollTop = l.scrollHeight;
+}
+    function count() { $('cnt').textContent = '👥 ' + P.size + ' người trong sân' }
+
+    $('go').onclick = () => {
+      const name = $('name').value.trim(); if (!name) { $('err').textContent = 'Hãy nhập tên của bạn nhé.'; return }
+      try { localStorage.setItem('gname', name) } catch (e) { }
+      $('go').disabled = true;
+      socket = io();
+      socket.on('connect_error', () => { $('err').textContent = 'Không kết nối được máy chủ…'; $('go').disabled = false });
+      socket.on('connect', () => socket.emit('join', { token, name }, r => {
+        if (r.error) { $('err').textContent = r.error; $('go').disabled = false; return }
+        me = r.me; world = r.world; obst = r.obstacles; P.clear(); r.players.forEach(addPlayer); $('log').innerHTML = ''; r.history.forEach(addLog); count();
+        $('join').style.display = 'none'; sendInput(true);
+      }));
+      socket.on('player_join', p => { addPlayer(p); count() });
+      socket.on('player_leave', id => { P.delete(id); count() });
+      socket.on('state', data => {
+        data.forEach(s => {
+          const p = P.get(s.id);
+
+          if (p) {
+            p.tx = s.x;
+            p.ty = s.y;
+            p.moving = s.moving;
+            p.facing = s.facing;
+          }
+        });
+      });
+      socket.off('chat');
+
+      socket.on('chat', m => {
+        if (!m || !m.from || typeof m.text !== 'string') return;
+
+        addLog(m);
+
+        bubbles[m.from] = {
+          t: m.text,
+          until: Date.now() + 6000
+        };
+      });
+      socket.on('emote', m => emotes[m.id] = { e: m.e, until: Date.now() + 3000 });
+      socket.on('disconnect', () => { if (me) { me = null; $('join').style.display = 'flex'; $('go').disabled = false; $('err').textContent = 'Mất kết nối. Bấm "Vào sân" để vào lại.' } });
+    };
+    function send() {
+      const t = $('msg').value.trim();
+
+      if (!t || !socket || !me || !socket.connected) return;
+
+      socket.emit('chat', t);
+      $('msg').value = '';
+    }
+    $('send').onclick = send;
+    $('emo').onclick = e => { if (e.target.tagName === 'BUTTON' && socket) socket.emit('emote', e.target.textContent) };
+
+    // ===== input =====
+    const K = { left: 0, right: 0, up: 0, down: 0 }; let last = '';
+    function sendInput(force) { const dx = K.right - K.left, dy = K.down - K.up, s = dx + ',' + dy; if (s !== last || force) { last = s; socket && socket.emit('input', { dx, dy }) } }
+    const map = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' };
+    addEventListener('keydown', e => {
+      if (e.target === $('msg')) { if (e.key === 'Enter') { send() } else if (e.key === 'Escape') $('msg').blur(); return }
+      if (e.key === 'Enter' && me) { $('msg').focus(); e.preventDefault(); return }
+      if (map[e.code]) { K[map[e.code]] = 1; sendInput(); e.preventDefault() }
+    });
+    addEventListener('keyup', e => { if (map[e.code]) { K[map[e.code]] = 0; sendInput() } });
+    addEventListener('blur', () => { for (const k in K) K[k] = 0; sendInput() });
+    document.querySelectorAll('#pad button').forEach(b => {
+      const k = b.dataset.k; b.addEventListener('pointerdown', e => { e.preventDefault(); K[k] = 1; sendInput() });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => { K[k] = 0; sendInput() }))
+    });
+
+    addEventListener('keydown', e => {
+      if (e.code === 'KeyH' && e.target !== $('msg')) {
+        showHitbox = !showHitbox;
+        console.log('Hitbox:', showHitbox ? 'ON' : 'OFF');
+      }
+    });
+
+    // ===== vẽ =====
+    function resize() { const d = Math.min(devicePixelRatio || 1, 2); cv.width = innerWidth * d; cv.height = innerHeight * d; ctx.setTransform(d, 0, 0, d, 0, 0) }
+    addEventListener('resize', resize); resize();
+    const rnd = (i) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x) };
+    const flowers = Array.from({ length: 140 }, (_, i) => ({ x: rnd(i) * 1600, y: rnd(i + 500) * 1000, c: ['#fff', '#ffd966', '#ff9ecb'][i % 3] }));
+   
+    const mapImage = new Image();
+    mapImage.src = '/assets/map.png';
+
+    function drawMap() {
+      if (!mapImage.complete || !mapImage.naturalWidth) return;
+
+      ctx.drawImage(
+        mapImage,
+        0,
+        0,
+        world.w,
+        world.h
+      );
+    }
+
+    const animations = {
+      idle: {
+        src: '/assets/characters/idle-Sheet.png',
+        frameWidth: 24,
+        frameHeight: 24,
+        frameCount: 4,
+        speed: 150
+      },
+
+      'walk-down': {
+        src: '/assets/characters/walk_down-Sheet.png',
+        frameWidth: 24,
+        frameHeight: 24,
+        frameCount: 4,
+        speed: 120
+      },
+
+      'walk-up': {
+        src: '/assets/characters/walk_up-Sheet.png',
+        frameWidth: 24,
+        frameHeight: 24,
+        frameCount: 4,
+        speed: 120
+      },
+
+      'walk-left': {
+        src: '/assets/characters/walk-left-Sheet.png',
+        frameWidth: 24,
+        frameHeight: 24,
+        frameCount: 4,
+        speed: 120
+      },
+
+      'walk-right': {
+        src: '/assets/characters/walk-right-Sheet.png',
+        frameWidth: 24,
+        frameHeight: 24,
+        frameCount: 4,
+        speed: 120
+      }
+    };
+
+    // Tải tất cả ảnh ở phía trình duyệt
+    for (const animation of Object.values(animations)) {
+      animation.image = new Image();
+      animation.image.src = animation.src;
+    }
+
+    function getPlayerAnimation(p) {
+      if (p.moving) {
+        return `walk-${p.facing || 'down'}`;
+      }
+
+      return 'idle';
+    }
+
+    function drawPlayerSprite(p) {
+      const animationName = getPlayerAnimation(p);
+      const animation = animations[animationName] || animations.idle;
+      const img = animation.image;
+
+      if (!img.complete || !img.naturalWidth) return;
+
+      // Khởi tạo thời gian animation riêng cho từng người chơi
+      if (p.animationName !== animationName) {
+        p.animationName = animationName;
+        p.animationStart = performance.now();
+      }
+
+      let frame = 0;
+
+      // Chỉ chạy animation khi đang di chuyển
+      if (p.moving && animation.frameCount > 1) {
+        frame = Math.floor(
+          (performance.now() - p.animationStart) / animation.speed
+        ) % animation.frameCount;
+      }
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+
+      ctx.drawImage(
+        img,
+        frame * animation.frameWidth,
+        0,
+        animation.frameWidth,
+        animation.frameHeight,
+        p.x - 24,
+        p.y - 24,
+        48,
+        48
+      );
+
+      ctx.restore();
+    }
+
+    function person(p, self) {
+      const x = p.x;
+      const y = p.y;
+
+      // Vẽ nhân vật bằng animation tương ứng
+      drawPlayerSprite(p);
+
+      // Biểu cảm
+      const now = Date.now();
+      const b = bubbles[p.id];
+      const em = emotes[p.id];
+
+      if (em && em.until > now) {
+        ctx.font = '24px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText(em.e, x, y - 36);
+      }
+
+      // Bong bóng chat
+      if (b && b.until > now) {
+        ctx.font = '13px system-ui';
+
+        const t = b.t.length > 40
+          ? b.t.slice(0, 40) + '…'
+          : b.t;
+
+        const w = ctx.measureText(t).width + 16;
+        const by = y - (em && em.until > now ? 66 : 46);
+
+        ctx.fillStyle = 'rgba(255,255,255,.95)';
+        ctx.beginPath();
+        ctx.roundRect(x - w / 2, by - 16, w, 24, 8);
+        ctx.fill();
+
+        ctx.fillStyle = '#222';
+        ctx.textAlign = 'center';
+        ctx.fillText(t, x, by + 1);
+      }
+
+      // Tên người chơi
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 12px system-ui';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,.7)';
+      ctx.strokeText(p.name, x, y + 30);
+
+      ctx.fillStyle = self ? '#ffd966' : '#fff';
+      ctx.fillText(p.name, x, y + 30);
+    }
+
+    // function drawHitboxes() {
+    //   if (!showHitbox) return;
+
+    //   obst.forEach((o, index) => {
+    //     // Phần nền hitbox
+    //     ctx.fillStyle = 'rgba(255, 0, 0, 0.20)';
+    //     ctx.fillRect(o.x, o.y, o.w, o.h);
+
+    //     // Viền đỏ
+    //     ctx.strokeStyle = '#ff3030';
+    //     ctx.lineWidth = 3;
+    //     ctx.strokeRect(o.x, o.y, o.w, o.h);
+
+    //     // Hiển thị thông tin
+    //     ctx.fillStyle = '#ffffff';
+    //     ctx.font = 'bold 12px Arial';
+    //     ctx.textAlign = 'left';
+
+    //     ctx.fillText(
+    //       `${index}: X${o.x} Y${o.y} W${o.w} H${o.h}`,
+    //       o.x,
+    //       o.y - 6
+    //     );
+    //   });
+
+    //   // Hitbox nhân vật
+    //   if (me) {
+    //     const p = P.get(me);
+
+    //     if (p) {
+    //       ctx.strokeStyle = '#00ffff';
+    //       ctx.lineWidth = 2;
+
+    //       ctx.strokeRect(
+    //         p.x - 12,
+    //         p.y - 12,
+    //         24,
+    //         24
+    //       );
+    //     }
+    //   }
+    // }
+
+    (function loop() {
+      const w = innerWidth;
+      const h = innerHeight;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#1b4d2b';
+      ctx.fillRect(0, 0, w, h);
+
+      // Nội suy vị trí nhân vật
+      for (const p of P.values()) {
+        p.x += (p.tx - p.x) * 0.35;
+        p.y += (p.ty - p.y) * 0.35;
+      }
+
+      // me là chuỗi ID, không phải object
+      const m = me ? P.get(me) : null;
+
+      let cameraX = m ? m.x : world.w / 2;
+      let cameraY = m ? m.y : world.h / 2;
+
+      cameraX = world.w <= w
+        ? world.w / 2
+        : Math.max(w / 2, Math.min(world.w - w / 2, cameraX));
+
+      cameraY = world.h <= h
+        ? world.h / 2
+        : Math.max(h / 2, Math.min(world.h - h / 2, cameraY));
+
+      ctx.save();
+
+      ctx.translate(
+        Math.round(w / 2 - cameraX),
+        Math.round(h / 2 - cameraY)
+      );
+
+      drawMap();
+      // drawHitboxes();
+
+      [...P.values()]
+        .sort((a, b) => a.y - b.y)
+        .forEach(p => person(p, p.id === me));
+
+      ctx.restore();
+
+      requestAnimationFrame(loop);
+    })();
+
+  </script>
+</body>
+
+</html>

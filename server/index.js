@@ -60,70 +60,70 @@ const hit = (x, y) => x - HALF < 0 || y - HALF < 0 || x + HALF > WORLD.w || y + 
 
 io.on('connection', (socket) => {
   let me = null;
-socket.on('join', async (d, ack) => {
-  try {
-    if (me || typeof ack !== 'function') return;
+  socket.on('join', async (d, ack) => {
+    try {
+      if (me || typeof ack !== 'function') return;
 
-    if (players.size >= MAX_PLAYERS) {
-      return ack({ error: 'Sân đang đầy, hãy thử lại sau ít phút nhé!' });
-    }
-
-    const token = String(d?.token || '');
-    const name = clean(d?.name, 20);
-
-
-    if (
-      !/^[a-f0-9]{32}$/.test(token) ||
-      !name
-    ) {
-      return ack({ error: 'Thông tin không hợp lệ.' });
-    }
-
-    // Ngắt kết nối nếu khách dùng cùng token
-    for (const p of players.values()) {
-      if (p.gid === token) {
-        io.sockets.sockets.get(p.id)?.disconnect(true);
+      if (players.size >= MAX_PLAYERS) {
+        return ack({ error: 'Sân đang đầy, hãy thử lại sau ít phút nhé!' });
       }
+
+      const token = String(d?.token || '');
+      const name = clean(d?.name, 20);
+
+
+      if (
+        !/^[a-f0-9]{32}$/.test(token) ||
+        !name
+      ) {
+        return ack({ error: 'Thông tin không hợp lệ.' });
+      }
+
+      // Ngắt kết nối nếu khách dùng cùng token
+      for (const p of players.values()) {
+        if (p.gid === token) {
+          io.sockets.sockets.get(p.id)?.disconnect(true);
+        }
+      }
+
+      // Chỉ lưu token và tên vào database
+      await db.upsertGuest(token, name);
+
+      me = {
+        id: socket.id,
+        gid: token,
+        name,
+        x: 800 + (Math.random() - 0.5) * 200,
+        y: 700,
+        dx: 0,
+        dy: 0,
+        lastChat: 0
+      };
+
+      players.set(me.id, me);
+
+      const pub = (p) => ({
+        id: p.id,
+        name: p.name,
+        x: p.x,
+        y: p.y
+      });
+
+      ack({
+        me: me.id,
+        world: WORLD,
+        obstacles: OBST,
+        players: [...players.values()].map(pub),
+        history: await db.recentMessages(50)
+      });
+
+      socket.broadcast.emit('player_join', pub(me));
+
+    } catch (e) {
+      console.error(e);
+      ack?.({ error: 'Lỗi máy chủ.' });
     }
-
-    // Chỉ lưu token và tên vào database
-    await db.upsertGuest(token, name);
-
-    me = {
-      id: socket.id,
-      gid: token,
-      name,
-      x: 800 + (Math.random() - 0.5) * 200,
-      y: 700,
-      dx: 0,
-      dy: 0,
-      lastChat: 0
-    };
-
-    players.set(me.id, me);
-
-    const pub = (p) => ({
-      id: p.id,
-      name: p.name,
-      x: p.x,
-      y: p.y
-    });
-
-    ack({
-      me: me.id,
-      world: WORLD,
-      obstacles: OBST,
-      players: [...players.values()].map(pub),
-      history: await db.recentMessages(50)
-    });
-
-    socket.broadcast.emit('player_join', pub(me));
-
-  } catch (e) {
-    console.error(e);
-    ack?.({ error: 'Lỗi máy chủ.' });
-  }
-});
+  });
   socket.on('input', (d) => { if (me) { me.dx = Math.sign(+d?.dx || 0); me.dy = Math.sign(+d?.dy || 0); } });
 
   socket.on('chat', async (text) => {
@@ -163,7 +163,7 @@ setInterval(() => {
       if (!hit(p.x, ny)) p.y = ny;
 
       // Xác định hướng nhân vật
-  
+
       if (Math.abs(p.dx) > Math.abs(p.dy)) {
         p.facing = p.dx > 0 ? 'right' : 'left';
       } else if (p.dy !== 0) {
@@ -190,8 +190,8 @@ async function startServer() {
     // Kiểm tra kết nối database trước khi chạy game
     await db.testConnection();
 
-    server.listen(PORT, () => {
-      console.log(`Sảnh tốt nghiệp chạy tại http://localhost:${PORT}`);
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`Sảnh tốt nghiệp chạy tại cổng ${PORT}`);
     });
 
   } catch (error) {

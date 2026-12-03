@@ -115,32 +115,103 @@
       font-size: 18px
     }
 
+    /* ===== ĐIỀU KHIỂN ĐIỆN THOẠI ===== */
     #pad {
       position: fixed;
-      right: 12px;
-      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      right: max(14px, env(safe-area-inset-right, 0px));
+      bottom: max(14px, env(safe-area-inset-bottom, 0px));
       display: none;
-      grid-template-columns: repeat(3, 56px);
-      grid-template-rows: repeat(3, 56px);
-      gap: 4px
+      grid-template-columns: repeat(3, 58px);
+      grid-template-rows: repeat(3, 58px);
+      gap: 5px;
+      z-index: 5;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     #pad button {
-      background: rgba(0, 0, 0, .5);
-      color: #fff;
-      font-size: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 0;
+      border: 1px solid rgba(255, 255, 255, .25);
+      border-radius: 16px;
+      background: rgba(0, 0, 0, .58);
+      color: white;
+      font-size: 25px;
       touch-action: none;
-      user-select: none
+      -webkit-tap-highlight-color: transparent;
     }
 
-    @media (pointer:coarse) {
+    #pad button:active {
+      background: rgba(255, 201, 60, .85);
+      color: #222;
+      transform: scale(.95);
+    }
+
+    /* Điện thoại và thiết bị cảm ứng */
+    @media (pointer: coarse) {
       #pad {
-        display: grid
+        display: grid;
       }
 
       #chat {
-        bottom: calc(200px + env(safe-area-inset-bottom, 0px))
+        bottom: calc(205px + env(safe-area-inset-bottom, 0px));
+        width: min(330px, calc(100% - 24px));
+        left: 12px;
+      }
+
+      #log {
+        max-height: 18vh;
+        font-size: 12px;
+      }
+
+      #msg {
+        font-size: 14px;
+        padding: 11px;
+      }
+
+      #send {
+        padding: 0 12px;
+      }
+
+      #emo button {
+        font-size: 17px;
+        padding: 7px 11px;
+      }
+
+      #top {
+        font-size: 12px;
+      }
+    }
+
+    /* Điện thoại nằm ngang, chiều cao màn hình thấp */
+    @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+      #pad {
+        left: max(10px, env(safe-area-inset-left, 0px));
+        right: auto;
+        bottom: max(8px, env(safe-area-inset-bottom, 0px));
+
+        grid-template-columns: repeat(3, 48px);
+        grid-template-rows: repeat(3, 48px);
+        gap: 4px;
+      }
+
+      #chat {
+        bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+        width: min(300px, 45vw);
+      }
+
+      #log {
+        max-height: 15vh;
+      }
+
+      #emo {
+        gap: 4px;
+      }
+
+      #emo button {
+        padding: 4px 8px;
       }
     }
 
@@ -216,19 +287,19 @@
       <h2>🎓 Sảnh tiệc tốt nghiệp</h2>
       <p>Vào sân, đi dạo và gửi lời chúc đến mình nhé!</p>
       <input id="name" type="text" maxlength="20" placeholder="Tên của bạn">
-     <button id="go">Vào sân</button>
+      <button id="go">Vào sân</button>
       <div id="err"></div>
     </div>
   </div>
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const $ = id => document.getElementById(id), cv = $('c'), ctx = cv.getContext('2d');
-   
+
     try {
       token = localStorage.getItem('gtoken'); if (!/^[a-f0-9]{32}$/.test(token || '')) { token = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('gtoken', token) }
-      $('name').value = localStorage.getItem('gname') || ''; 
+      $('name').value = localStorage.getItem('gname') || '';
     } catch (e) { token = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('') }
-    
+
     let socket, me, world = { w: 1600, h: 1000 }, obst = [], P = new Map(), bubbles = {}, emotes = {};
     // ===== DEBUG HITBOX =====
     let showHitbox = true;
@@ -243,39 +314,39 @@
     }
     const seenChatIds = new Set();
 
-function addLog(m) {
-  if (!m || typeof m.text !== 'string') return;
+    function addLog(m) {
+      if (!m || typeof m.text !== 'string') return;
 
-  // Chống hiển thị cùng một tin nhắn nhiều lần
-  if (m.id !== undefined && m.id !== null) {
-    const id = String(m.id);
+      // Chống hiển thị cùng một tin nhắn nhiều lần
+      if (m.id !== undefined && m.id !== null) {
+        const id = String(m.id);
 
-    if (seenChatIds.has(id)) return;
+        if (seenChatIds.has(id)) return;
 
-    seenChatIds.add(id);
+        seenChatIds.add(id);
 
-    // Giới hạn bộ nhớ
-    if (seenChatIds.size > 500) {
-      const oldest = seenChatIds.values().next().value;
-      seenChatIds.delete(oldest);
+        // Giới hạn bộ nhớ
+        if (seenChatIds.size > 500) {
+          const oldest = seenChatIds.values().next().value;
+          seenChatIds.delete(oldest);
+        }
+      }
+
+      const d = document.createElement('div');
+      const b = document.createElement('b');
+
+      b.textContent = m.name + ': ';
+      d.append(b, document.createTextNode(m.text));
+
+      const l = $('log');
+      l.appendChild(d);
+
+      while (l.children.length > 80) {
+        l.firstChild.remove();
+      }
+
+      l.scrollTop = l.scrollHeight;
     }
-  }
-
-  const d = document.createElement('div');
-  const b = document.createElement('b');
-
-  b.textContent = m.name + ': ';
-  d.append(b, document.createTextNode(m.text));
-
-  const l = $('log');
-  l.appendChild(d);
-
-  while (l.children.length > 80) {
-    l.firstChild.remove();
-  }
-
-  l.scrollTop = l.scrollHeight;
-}
     function count() { $('cnt').textContent = '👥 ' + P.size + ' người trong sân' }
 
     $('go').onclick = () => {
@@ -341,8 +412,33 @@ function addLog(m) {
     addEventListener('keyup', e => { if (map[e.code]) { K[map[e.code]] = 0; sendInput() } });
     addEventListener('blur', () => { for (const k in K) K[k] = 0; sendInput() });
     document.querySelectorAll('#pad button').forEach(b => {
-      const k = b.dataset.k; b.addEventListener('pointerdown', e => { e.preventDefault(); K[k] = 1; sendInput() });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => { K[k] = 0; sendInput() }))
+      const k = b.dataset.k;
+
+      function press(e) {
+        e.preventDefault();
+
+        K[k] = 1;
+
+        // Giữ nhận cảm ứng kể cả khi ngón tay di chuyển ra ngoài nút
+        try {
+          b.setPointerCapture(e.pointerId);
+        } catch (err) { }
+
+        sendInput();
+      }
+
+      function release(e) {
+        e.preventDefault();
+
+        K[k] = 0;
+        sendInput();
+      }
+
+      b.addEventListener('pointerdown', press);
+      b.addEventListener('pointerup', release);
+      b.addEventListener('pointercancel', release);
+      b.addEventListener('lostpointercapture', release);
+      b.addEventListener('contextmenu', e => e.preventDefault());
     });
 
     addEventListener('keydown', e => {
@@ -357,7 +453,7 @@ function addLog(m) {
     addEventListener('resize', resize); resize();
     const rnd = (i) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x) };
     const flowers = Array.from({ length: 140 }, (_, i) => ({ x: rnd(i) * 1600, y: rnd(i + 500) * 1000, c: ['#fff', '#ffd966', '#ff9ecb'][i % 3] }));
-   
+
     const mapImage = new Image();
     mapImage.src = '/assets/map.png';
 
@@ -496,16 +592,28 @@ function addLog(m) {
           : b.t;
 
         const w = ctx.measureText(t).width + 16;
-        const by = y - (em && em.until > now ? 66 : 46);
+        const hasEmote = em && em.until > now;
+        // Neo bong bóng ngay phía trên đầu nhân vật; khi có biểu cảm thì
+        // chừa thêm khoảng trống để hai thành phần không chồng lên nhau.
+        const bubbleBottom = y - (hasEmote ? 62 : 27);
+        const bubbleTop = bubbleBottom - 24;
 
         ctx.fillStyle = 'rgba(255,255,255,.95)';
         ctx.beginPath();
-        ctx.roundRect(x - w / 2, by - 16, w, 24, 8);
+        ctx.roundRect(x - w / 2, bubbleTop, w, 24, 8);
+        ctx.fill();
+
+        // Mũi chỉ giúp liên kết rõ bong bóng với nhân vật đang gửi tin.
+        ctx.beginPath();
+        ctx.moveTo(x - 5, bubbleBottom - 1);
+        ctx.lineTo(x, bubbleBottom + 5);
+        ctx.lineTo(x + 5, bubbleBottom - 1);
+        ctx.closePath();
         ctx.fill();
 
         ctx.fillStyle = '#222';
         ctx.textAlign = 'center';
-        ctx.fillText(t, x, by + 1);
+        ctx.fillText(t, x, bubbleTop + 16);
       }
 
       // Tên người chơi
