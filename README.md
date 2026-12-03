@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Sảnh tiệc tốt nghiệp 🎓 (2D top-down, nhiều người, chat realtime)
 
 Node.js + Express + Socket.IO + MySQL.
@@ -37,3 +38,6 @@ Node.js + Express + Socket.IO + MySQL.
 - Hình vẽ sân, sân khấu, dòng chữ băng rôn: `public/index.html` (hàm `ground`, `props`).
 - Ẩn tin nhắn xấu: `UPDATE chat_messages SET hidden=1 WHERE id=...;`
 - Xem sổ lưu bút: `SELECT name,text,created_at FROM chat_messages WHERE hidden=0 ORDER BY id;`
+=======
+# my-graduation-party
+>>>>>>> e471c3e58f2da0f32b910ccb73e55429163c2ad6
